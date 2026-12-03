@@ -1,0 +1,237 @@
+<!DOCTYPE html>
+<html lang="fr"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>NDIAYE BUSINESS PRO</title>
+<meta name="theme-color" content="#0b5d3b">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="icon" href="icon-192.png"><link rel="apple-touch-icon" href="icon-192.png">
+<style>
+:root{--g:#0b5d3b;--bg:#fbf6e9;--t:#12203f;--card:#fff;--line:#e6dfc9;--red:#b3261e;--mut:#5b6580;box-sizing:border-box;padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px)}
+@media(prefers-color-scheme:dark){:root:not([data-theme="light"]){--bg:#0f1a14;--t:#eef0f7;--card:#17261e;--line:#2a3d33;--mut:#a9b4c9;--red:#ff8a80}}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--t);font:16px/1.4 system-ui,Arial,sans-serif;padding-bottom:84px}
+header{background:var(--g);color:#fff;padding:14px 16px;font-weight:700;letter-spacing:.5px;position:sticky;top:0;z-index:5}
+header small{display:block;font-weight:400;opacity:.85;font-size:12px}
+main{padding:14px;max-width:640px;margin:auto}
+.card{background:var(--card);border:1px solid var(--line);border-radius:14px;padding:14px;margin-bottom:12px}
+h2{font-size:18px;margin:4px 0 12px}
+label{display:block;font-size:14px;margin:10px 0 4px;color:var(--mut)}
+input,select{width:100%;padding:12px;font-size:16px;border:1px solid var(--line);border-radius:10px;background:var(--bg);color:var(--t)}
+button{font:inherit;border:0;border-radius:10px;padding:12px 16px;cursor:pointer}
+.btn{background:var(--g);color:#fff;width:100%;font-weight:700;margin-top:14px}
+.lnk{background:none;color:var(--g);width:100%;margin-top:8px;text-decoration:underline}
+@media(prefers-color-scheme:dark){.lnk{color:#6fe0a8}}
+.sm{padding:7px 12px;font-size:14px;background:var(--bg);color:var(--t);border:1px solid var(--line)}
+.sm.d{color:var(--red)}
+.row{display:flex;justify-content:space-between;align-items:center;gap:8px;padding:10px 0;border-bottom:1px solid var(--line)}
+.row:last-child{border:0}
+.mut{color:var(--mut);font-size:13px}
+.tag{font-size:12px;padding:2px 8px;border-radius:99px;font-weight:700}
+.ok{background:#d9f0e3;color:#0b5d3b}.low{background:#ffe9c2;color:#7a4700}.out{background:#fbd9d6;color:#8c1d18}
+.tabs{display:flex;gap:6px;margin-bottom:12px}
+.tabs button{flex:1;background:var(--card);border:1px solid var(--line);color:var(--t)}
+.tabs button.on{background:var(--g);color:#fff;border-color:var(--g)}
+.big{font-size:26px;font-weight:800}
+.net{background:var(--g);color:#fff}.net .mut{color:#d6efe2}
+nav{position:fixed;bottom:0;left:0;right:0;display:none;background:var(--card);border-top:1px solid var(--line);padding-bottom:env(safe-area-inset-bottom,0px)}
+nav button{flex:1;background:none;color:var(--mut);padding:12px 2px;font-size:13px}
+nav button.on{color:var(--g);font-weight:800}
+@media(prefers-color-scheme:dark){nav button.on{color:#6fe0a8}}
+#toast{position:fixed;left:14px;right:14px;bottom:96px;padding:12px;border-radius:10px;color:#fff;display:none;text-align:center;z-index:9}
+</style></head>
+<body>
+<header>NDIAYE BUSINESS PRO<small id="sub"></small></header>
+<main id="app"></main>
+<div id="toast"></div>
+<nav id="nav"></nav>
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.45.4/dist/umd/supabase.min.js"></script>
+<script>
+const SUPABASE_URL="https://vqtlbloazkqfgruwtsdq.supabase.co";
+const SUPABASE_KEY="sb_publishable_ZoVk_1rpoY5WjHnhwucgzQ_vsDnu7p3";
+const $=id=>document.getElementById(id);
+const esc=s=>String(s??"").replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
+const fmt=n=>Math.round(n).toLocaleString("fr-FR").replace(/[\u202f\u00a0]/g," ")+" FCFA";
+let S={products:[],sales:[],expenses:[],profile:null},user=null,view="home",period="j",editId=null,mode="login",recovery=false,ready=false,loadErr="",B=false,sb=null;
+try{sb=supabase.createClient(SUPABASE_URL,SUPABASE_KEY)}catch(e){loadErr="La bibliothèque Supabase n’a pas pu se charger. Vérifiez votre connexion internet."}
+function toast(m,bad){const t=$("toast");t.textContent=m;t.style.background=bad?"#b3261e":"#0b5d3b";t.style.display="block";clearTimeout(toast.h);toast.h=setTimeout(()=>t.style.display="none",3200)}
+function msgErr(e){const m=(e&&e.message)||String(e);
+ if(/failed to fetch|networkerror|load failed/i.test(m))return"Pas de connexion internet (ou adresse Supabase incorrecte). Réessayez.";
+ if(/invalid login/i.test(m))return"E-mail ou mot de passe incorrect.";
+ if(/not confirmed/i.test(m))return"Confirmez d’abord votre e-mail (lien reçu par e-mail).";
+ if(/already registered/i.test(m))return"Un compte existe déjà avec cet e-mail.";
+ if(/rate limit|too many/i.test(m))return"Trop d’essais. Attendez quelques minutes.";
+ if(/payments_unique_ref/.test(m))return"Cette référence de transaction a déjà été utilisée.";
+ if(/payments_one_pending/.test(m))return"Vous avez déjà un paiement en attente de validation.";
+ return m}
+async function run(fn){if(B)return;B=true;$("app").style.opacity=.6;try{await fn()}catch(e){toast(msgErr(e),1)}finally{B=false;$("app").style.opacity=1}}
+const num=id=>{const v=$(id).value.trim();return v===""?NaN:Number(v)};
+const val=id=>$(id).value.trim();
+
+/* ---------- Connexion / comptes ---------- */
+if(sb)sb.auth.onAuthStateChange((ev,ses)=>{const nu=ses?ses.user:null;if(ev==="PASSWORD_RECOVERY")recovery=true;
+ const changed=(nu?nu.id:null)!==(user?user.id:null)||ev==="PASSWORD_RECOVERY";user=nu;
+ if(changed||ev==="INITIAL_SESSION")setTimeout(boot,0)});
+async function boot(){loadErr="";ready=false;
+ if(!user){S={products:[],sales:[],expenses:[],profile:null}}
+ if(user&&!recovery){render();try{await loadAll();ready=true}catch(e){loadErr=msgErr(e)}}
+ render()}
+async function loadAll(){
+ const r=await Promise.all([sb.from("products").select("*").order("created_at"),sb.from("sales").select("*").order("created_at"),sb.from("expenses").select("*").order("created_at"),sb.from("profiles").select("*").eq("id",user.id).maybeSingle(),sb.from("payments").select("*").order("created_at",{ascending:false}),sb.from("app_settings").select("*")]);
+ const bad=r.find(x=>x.error);if(bad)throw bad.error;
+ S.products=r[0].data||[];S.sales=r[1].data||[];S.expenses=r[2].data||[];S.profile=r[3].data;S.payments=r[4].data||[];S.settings=Object.fromEntries((r[5].data||[]).map(x=>[x.key,x.value]))}
+async function reload(){await loadAll();render()}
+const doLogin=()=>run(async()=>{const e=val("em"),p=$("pw").value;if(!e||!p)return toast("Entrez votre e-mail et votre mot de passe",1);
+ const{error}=await sb.auth.signInWithPassword({email:e,password:p});if(error)throw error});
+const doSignup=()=>run(async()=>{const shop=val("sn"),ph=val("ph"),e=val("em"),p=$("pw").value;
+ if(!shop)return toast("Écrivez le nom de votre boutique",1);
+ if(!/^\S+@\S+\.\S+$/.test(e))return toast("E-mail invalide",1);
+ if(p.length<8)return toast("Le mot de passe doit avoir au moins 8 caractères",1);
+ if(p!==$("pw2").value)return toast("Les deux mots de passe sont différents",1);
+ const{data,error}=await sb.auth.signUp({email:e,password:p,options:{data:{shop_name:shop,phone:ph}}});if(error)throw error;
+ if(!data.session){mode="login";render();toast("Compte créé. Ouvrez le lien reçu par e-mail pour le confirmer, puis connectez-vous.")}});
+const doForgot=()=>run(async()=>{const e=val("em");if(!/^\S+@\S+\.\S+$/.test(e))return toast("E-mail invalide",1);
+ const{error}=await sb.auth.resetPasswordForEmail(e,{redirectTo:location.origin+location.pathname});if(error)throw error;
+ toast("Si un compte existe avec cet e-mail, un lien vient d’être envoyé.")});
+const doNewPass=()=>run(async()=>{const p=$("pw").value;if(p.length<8)return toast("Au moins 8 caractères",1);
+ if(p!==$("pw2").value)return toast("Les deux mots de passe sont différents",1);
+ const{error}=await sb.auth.updateUser({password:p});if(error)throw error;recovery=false;toast("Mot de passe changé");boot()});
+const doLogout=()=>run(async()=>{const{error}=await sb.auth.signOut();if(error)throw error;view="home";mode="login"});
+
+/* ---------- Affichage ---------- */
+function status(p){return p.qty<=0?["out","Rupture"]:p.qty<=p.min_qty?["low","Stock faible"]:["ok","En stock"]}
+function start(p){const d=new Date();d.setHours(0,0,0,0);if(p==="s")d.setDate(d.getDate()-((d.getDay()+6)%7));if(p==="m")d.setDate(1);return d.getTime()}
+function go(v){view=v;editId=null;render()}
+function render(){
+ const inApp=!!user&&!recovery&&ready;
+ $("sub").textContent=inApp&&S.profile&&S.profile.shop_name?S.profile.shop_name:"Gérez votre boutique simplement";
+ $("nav").style.display=inApp?"flex":"none";
+ if(inApp)$("nav").innerHTML=[["home","Accueil"],["stock","Stock"],["sell","Vendre"],["exp","Dépenses"],["acc","Compte"]].map(([k,l])=>`<button class="${view===k?"on":""}" onclick="go('${k}')">${l}</button>`).join("");
+ let h;
+ if(loadErr)h=`<div class="card"><h2>Connexion impossible</h2><div class="mut">${esc(loadErr)}</div><button class="btn" onclick="boot()">Réessayer</button>${user?'<button class="lnk" onclick="doLogout()">Se déconnecter</button>':""}</div>`;
+ else if(recovery)h=`<div class="card"><h2>Nouveau mot de passe</h2><label>Nouveau mot de passe (8 caractères minimum)</label><input id="pw" type="password" autocomplete="new-password"><label>Répétez-le</label><input id="pw2" type="password" autocomplete="new-password"><button class="btn" onclick="doNewPass()">Enregistrer</button></div>`;
+ else if(!user)h=vAuth();
+ else if(!ready)h='<div class="card mut">Chargement de vos données…</div>';
+ else h={home:vHome,stock:vStock,sell:vSell,exp:vExp,acc:vAcc,plans:vPlans,pay:vPay,adm:vAdmin}[view]();
+ $("app").innerHTML=h}
+function vAuth(){
+ if(mode==="forgot")return `<div class="card"><h2>Mot de passe oublié</h2><label>Votre e-mail</label><input id="em" type="email" autocomplete="email"><button class="btn" onclick="doForgot()">Envoyer le lien</button><button class="lnk" onclick="mode='login';render()">Retour à la connexion</button></div>`;
+ if(mode==="signup")return `<div class="card"><h2>Créer mon compte</h2><label>Nom de la boutique</label><input id="sn" autocomplete="organization"><label>Téléphone (facultatif)</label><input id="ph" type="tel" autocomplete="tel"><label>E-mail</label><input id="em" type="email" autocomplete="email"><label>Mot de passe (8 caractères minimum)</label><input id="pw" type="password" autocomplete="new-password"><label>Répétez le mot de passe</label><input id="pw2" type="password" autocomplete="new-password"><button class="btn" onclick="doSignup()">Créer mon compte</button><button class="lnk" onclick="mode='login';render()">J’ai déjà un compte</button></div>`;
+ return `<div class="card"><h2>Connexion</h2><label>E-mail</label><input id="em" type="email" autocomplete="email"><label>Mot de passe</label><input id="pw" type="password" autocomplete="current-password"><button class="btn" onclick="doLogin()">Se connecter</button><button class="lnk" onclick="mode='forgot';render()">Mot de passe oublié ?</button><button class="lnk" onclick="mode='signup';render()">Créer un compte gratuit</button></div>`}
+
+function vHome(){
+ const st=start(period),sl=S.sales.filter(s=>new Date(s.created_at).getTime()>=st),ex=S.expenses.filter(e=>new Date(e.created_at).getTime()>=st);
+ const ca=sl.reduce((a,s)=>a+s.qty*s.unit_price,0),cm=sl.reduce((a,s)=>a+s.qty*s.unit_cost,0),br=ca-cm,dp=ex.reduce((a,e)=>a+Number(e.amount),0),net=br-dp;
+ const al=S.products.filter(p=>p.qty<=p.min_qty),tab=(k,l)=>`<button class="${period===k?"on":""}" onclick="period='${k}';render()">${l}</button>`;
+ return `<div class="tabs">${tab("j","Aujourd’hui")}${tab("s","Semaine")}${tab("m","Mois")}</div>
+ <div class="card net"><div class="mut">Bénéfice net</div><div class="big">${fmt(net)}</div><div class="mut">Bénéfice brut − dépenses</div></div>
+ <div class="card"><div class="row"><span>Chiffre d’affaires (ventes)</span><b>${fmt(ca)}</b></div><div class="row"><span>Coût des marchandises vendues</span><b>${fmt(cm)}</b></div><div class="row"><span>Bénéfice brut</span><b>${fmt(br)}</b></div><div class="row"><span>Dépenses</span><b>${fmt(dp)}</b></div></div>
+ <div class="card"><h2>Alertes stock</h2>${al.length?al.map(p=>{const s=status(p);return `<div class="row"><span>${esc(p.name)}<div class="mut">Reste : ${p.qty}</div></span><span class="tag ${s[0]}">${s[1]}</span></div>`}).join(""):'<div class="mut">Aucune alerte. Tout va bien.</div>'}</div>
+ <div class="card"><h2>Dernières ventes</h2>${S.sales.length?S.sales.slice(-8).reverse().map(s=>`<div class="row"><span>${esc(s.product_name)} × ${s.qty}<div class="mut">${new Date(s.created_at).toLocaleString("fr-FR",{dateStyle:"short",timeStyle:"short"})}</div></span><b>${fmt(s.qty*s.unit_price)}</b></div>`).join(""):'<div class="mut">Aucune vente pour le moment.</div>'}</div>`}
+
+function vStock(){
+ const p=S.products.find(x=>x.id===editId)||{name:"",buy_price:"",sell_price:"",qty:"",min_qty:5};
+ return `<div class="card"><h2>${editId?"Modifier le produit":"Ajouter un produit"}</h2>
+ <label>Nom du produit</label><input id="pn" value="${esc(p.name)}" placeholder="Ex : Sucre 1 kg">
+ <label>Prix d’achat (FCFA)</label><input id="pb" type="number" inputmode="numeric" min="0" value="${p.buy_price}">
+ <label>Prix de vente (FCFA)</label><input id="ps" type="number" inputmode="numeric" min="0" value="${p.sell_price}">
+ <label>Quantité en stock</label><input id="pq" type="number" inputmode="numeric" min="0" value="${p.qty}">
+ <label>Alerte stock faible quand il reste</label><input id="pm" type="number" inputmode="numeric" min="0" value="${p.min_qty}">
+ <button class="btn" onclick="saveProduct()">${editId?"Enregistrer les changements":"Ajouter le produit"}</button>${editId?'<button class="lnk" onclick="go(\'stock\')">Annuler</button>':""}</div>
+ <div class="card"><h2>Mes produits (${S.products.length})</h2>${S.products.length?S.products.map(p=>{const s=status(p);return `<div class="row"><span><b>${esc(p.name)}</b><div class="mut">Achat ${fmt(p.buy_price)} · Vente ${fmt(p.sell_price)}</div><div class="mut">Reste : ${p.qty}</div></span><span style="text-align:right"><span class="tag ${s[0]}">${s[1]}</span><br><button class="sm" onclick="editId='${p.id}';render();scrollTo(0,0)">Modifier</button> <button class="sm d" onclick="delProduct('${p.id}')">Suppr.</button></span></div>`}).join(""):'<div class="mut">Ajoutez votre premier produit ci-dessus.</div>'}</div>`}
+const saveProduct=()=>run(async()=>{
+ const name=val("pn"),b=num("pb"),s=num("ps"),q=num("pq"),m=num("pm");
+ if(!name)return toast("Écrivez le nom du produit",1);
+ if([b,s,q,m].some(n=>isNaN(n)||n<0))return toast("Remplissez tous les nombres (0 ou plus)",1);
+ if(!Number.isInteger(q)||!Number.isInteger(m))return toast("Les quantités doivent être des nombres entiers",1);
+ if(S.products.some(x=>x.id!==editId&&x.name.toLowerCase()===name.toLowerCase()))return toast("Ce produit existe déjà",1);
+ if(s<b&&!confirm("Le prix de vente est plus bas que le prix d’achat : vous perdrez de l’argent. Continuer ?"))return;
+ const row={name,buy_price:b,sell_price:s,qty:q,min_qty:m};
+ const{error}=editId?await sb.from("products").update(row).eq("id",editId):await sb.from("products").insert(row);
+ if(error)throw error;toast(editId?"Produit modifié":"Produit ajouté");editId=null;await reload()});
+const delProduct=id=>run(async()=>{const p=S.products.find(x=>x.id===id);
+ if(!confirm("Supprimer « "+p.name+" » ? Les ventes déjà faites restent dans l’historique."))return;
+ const{error}=await sb.from("products").delete().eq("id",id);if(error)throw error;await reload()});
+
+function vSell(){
+ const av=S.products.filter(p=>p.qty>0);
+ if(!av.length)return `<div class="card"><h2>Vendre</h2><div class="mut">Aucun produit en stock. Allez dans « Stock » pour ajouter des produits ou des quantités.</div></div>`;
+ return `<div class="card"><h2>Nouvelle vente</h2><label>Produit</label><select id="sp" onchange="calc()">${av.map(p=>`<option value="${p.id}">${esc(p.name)} (reste ${p.qty})</option>`).join("")}</select>
+ <label>Quantité vendue</label><input id="sq" type="number" inputmode="numeric" min="1" value="1" oninput="calc()">
+ <div class="card" style="margin:14px 0 0;background:var(--bg)"><div class="mut">Montant à encaisser</div><div class="big" id="tot">${fmt(av[0].sell_price)}</div></div>
+ <button class="btn" onclick="sell()">Enregistrer la vente</button></div>`}
+function calc(){const p=S.products.find(x=>x.id===$("sp").value),q=Number($("sq").value);$("tot").textContent=p&&q>0?fmt(p.sell_price*q):"—"}
+const sell=()=>run(async()=>{const p=S.products.find(x=>x.id===$("sp").value),q=Number($("sq").value);
+ if(!p)return toast("Choisissez un produit",1);
+ if(!Number.isInteger(q)||q<1)return toast("Quantité invalide (nombre entier, minimum 1)",1);
+ if(q>p.qty)return toast("Stock insuffisant : il reste seulement "+p.qty,1);
+ const{error}=await sb.rpc("record_sale",{p_product_id:p.id,p_qty:q});if(error)throw error;
+ toast("Vente enregistrée : "+fmt(q*p.sell_price));await reload()});
+
+function vExp(){
+ const l=S.expenses.slice().reverse();
+ return `<div class="card"><h2>Nouvelle dépense</h2><label>Description</label><input id="en" placeholder="Ex : Loyer, transport, électricité"><label>Montant (FCFA)</label><input id="ea" type="number" inputmode="numeric" min="1"><button class="btn" onclick="addExp()">Enregistrer la dépense</button></div>
+ <div class="card"><h2>Mes dépenses</h2>${l.length?l.map(e=>`<div class="row"><span>${esc(e.label)}<div class="mut">${new Date(e.created_at).toLocaleDateString("fr-FR")}</div></span><span><b>${fmt(e.amount)}</b> <button class="sm d" onclick="delExp('${e.id}')">X</button></span></div>`).join(""):'<div class="mut">Aucune dépense enregistrée.</div>'}</div>`}
+const addExp=()=>run(async()=>{const label=val("en"),amount=num("ea");
+ if(!label)return toast("Écrivez une description",1);
+ if(isNaN(amount)||amount<=0)return toast("Montant invalide",1);
+ const{error}=await sb.from("expenses").insert({label,amount});if(error)throw error;toast("Dépense enregistrée");await reload()});
+const delExp=id=>run(async()=>{if(!confirm("Supprimer cette dépense ?"))return;const{error}=await sb.from("expenses").delete().eq("id",id);if(error)throw error;await reload()});
+
+const PL={free:{n:"Gratuit",p:0},starter:{n:"Starter",p:1000},business:{n:"Business",p:2000}};
+const PM={wave:"Wave",orange_money:"Orange Money"};
+const dFR=d=>new Date(d).toLocaleDateString("fr-FR");
+function eff(){const p=S.profile||{};return p.plan&&p.plan!=="free"&&p.plan_active&&p.plan_expires_at&&new Date(p.plan_expires_at)>new Date()?p.plan:"free"}
+function planStatus(p){if(!p.plan||p.plan==="free")return"";if(!p.plan_active)return"Suspendu par l’administrateur";if(!p.plan_expires_at||new Date(p.plan_expires_at)<=new Date())return"Expiré le "+(p.plan_expires_at?dFR(p.plan_expires_at):"—");return"Valable jusqu’au "+dFR(p.plan_expires_at)}
+function vAcc(){const p=S.profile||{},e=eff(),st=planStatus(p);
+ return `<div class="card"><h2>Mon compte</h2><div class="row"><span>Boutique</span><b>${esc(p.shop_name||"—")}</b></div><div class="row"><span>E-mail</span><b>${esc(user.email)}</b></div><div class="row"><span>Formule</span><b>${PL[e].n}</b></div>${st?`<div class="mut">${st}</div>`:""}
+ <button class="btn" onclick="go('plans')">Formules et abonnement</button></div>
+ <div class="card"><h2>Exporter mes données (CSV)</h2>${e==="free"?'<div class="mut">Réservé aux formules Starter et Business.</div>':`<div class="tabs"><button onclick="exportCsv('p')">Produits</button><button onclick="exportCsv('s')">Ventes</button><button onclick="exportCsv('e')">Dépenses</button></div>`}</div>
+ ${p.role==="admin"?'<div class="card"><button class="btn" style="margin:0" onclick="goAdmin()">Espace administrateur</button></div>':""}
+ <button class="btn" onclick="doLogout()">Se déconnecter</button>`}
+function csv(name,rows){const q=v=>{let t=String(v==null?"":v);if(/^[=+\-@]/.test(t)&&isNaN(Number(t)))t="'"+t;return'"'+t.replace(/"/g,'""')+'"'};
+ const a=document.createElement("a");a.href=URL.createObjectURL(new Blob(["\ufeff"+rows.map(r=>r.map(q).join(";")).join("\r\n")],{type:"text/csv;charset=utf-8"}));a.download=name+".csv";document.body.appendChild(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(a.href),4000)}
+function exportCsv(k){if(eff()==="free")return toast("L’export CSV est réservé aux formules Starter et Business",1);const d=x=>new Date(x).toLocaleString("fr-FR");
+ if(k==="p")csv("produits",[["Produit","Prix d'achat","Prix de vente","Stock","Seuil d'alerte"],...S.products.map(p=>[p.name,p.buy_price,p.sell_price,p.qty,p.min_qty])]);
+ if(k==="s")csv("ventes",[["Date","Produit","Quantité","Prix unitaire","Coût unitaire","Montant","Bénéfice"],...S.sales.map(s=>[d(s.created_at),s.product_name,s.qty,s.unit_price,s.unit_cost,s.qty*s.unit_price,s.qty*(s.unit_price-s.unit_cost)])]);
+ if(k==="e")csv("depenses",[["Date","Description","Montant"],...S.expenses.map(e=>[d(e.created_at),e.label,e.amount])])}
+
+let payPlan="starter";
+function vPlans(){const e=eff(),pend=S.payments.find(x=>x.status==="pending");
+ const card=(k,adv)=>`<div class="card"><h2>${PL[k].n} · ${fmt(PL[k].p)}/mois</h2>${adv.map(a=>`<div class="mut">✓ ${a}</div>`).join("")}`+(e===k?'<div class="tag ok" style="display:inline-block;margin-top:10px">Votre formule actuelle</div>':k==="free"?"":`<button class="btn" ${pend?'disabled style="opacity:.5"':""} onclick="payStart('${k}')">S’abonner</button>`)+`</div>`;
+ const lab={pending:["low","En attente"],approved:["ok","Validé"],rejected:["out","Refusé"]};
+ return `<div class="card"><button class="lnk" style="margin:0" onclick="go('acc')">← Retour au compte</button></div>`+card("free",["15 produits maximum","Stock, ventes et bénéfices","Dépenses"])+card("starter",["100 produits maximum","Stock, ventes, bénéfices et dépenses","Export CSV"])+card("business",["Produits illimités","Tout Starter","Export CSV"])+(pend?'<div class="card mut">Votre paiement est en attente de validation. Le bouton S’abonner revient après la réponse.</div>':"")
+ +`<div class="card"><h2>Mes paiements</h2>${S.payments.length?S.payments.map(x=>`<div class="row"><span>${PL[x.plan].n} · ${PM[x.method]}<div class="mut">${dFR(x.created_at)} · réf. ${esc(x.reference)}${x.note?" · "+esc(x.note):""}</div></span><span class="tag ${lab[x.status][0]}">${lab[x.status][1]}</span></div>`).join(""):'<div class="mut">Aucun paiement.</div>'}</div>`}
+function payStart(k){payPlan=k;view="pay";render();scrollTo(0,0)}
+function vPay(){const c=PL[payPlan],n=k=>esc(S.settings[k]||"non disponible pour l’instant");
+ return `<div class="card"><h2>S’abonner : ${c.n} (${fmt(c.p)}/mois)</h2><div class="mut">1. Envoyez ${fmt(c.p)} par Wave ou Orange Money à l’un des numéros ci-dessous.<br>2. Notez la référence de la transaction (reçue par SMS).<br>3. Remplissez le formulaire. Votre abonnement est activé après vérification par l’administrateur, qui contrôle le paiement reçu.</div>
+ <div class="row"><span>Wave</span><b>${n("wave_number")}</b></div><div class="row"><span>Orange Money</span><b>${n("orange_money_number")}</b></div>
+ <label>Moyen utilisé</label><select id="pmt"><option value="wave">Wave</option><option value="orange_money">Orange Money</option></select>
+ <label>Numéro avec lequel vous avez payé</label><input id="psn" type="tel" inputmode="tel">
+ <label>Référence de la transaction</label><input id="prf">
+ <div class="mut" style="margin-top:10px">⚠ Ne donnez jamais votre code PIN ni un code OTP : on ne vous les demandera jamais.</div>
+ <button class="btn" onclick="payNow()">J’ai payé : envoyer pour validation</button><button class="lnk" onclick="go('plans')">Retour</button></div>`}
+const payNow=()=>run(async()=>{const m=$("pmt").value,ph=val("psn"),rf=val("prf");
+ if(ph.replace(/\D/g,"").length<8)return toast("Numéro de téléphone invalide",1);
+ if(rf.length<4)return toast("Référence de transaction trop courte",1);
+ const{error}=await sb.from("payments").insert({plan:payPlan,method:m,sender_phone:ph,reference:rf});if(error)throw error;
+ toast("Paiement envoyé. En attente de validation.");view="plans";await reload()});
+
+let A={tab:"pay",pay:[],users:[],stats:null};
+function goAdmin(){view="adm";render();run(loadAdmin)}
+async function loadAdmin(){const r=await Promise.all([sb.rpc("admin_payments"),sb.rpc("admin_users"),sb.rpc("admin_stats")]);const b=r.find(x=>x.error);if(b)throw b.error;A.pay=r[0].data||[];A.users=r[1].data||[];A.stats=r[2].data;render()}
+function vAdmin(){const tb=(k,l)=>`<button class="${A.tab===k?"on":""}" onclick="A.tab='${k}';render()">${l}</button>`;
+ let h=`<div class="card"><button class="lnk" style="margin:0" onclick="go('acc')">← Retour au compte</button></div><div class="tabs">${tb("pay","Paiements")}${tb("users","Utilisateurs")}${tb("stats","Stats")}${tb("set","Réglages")}</div>`;
+ if(A.tab==="pay")h+=`<div class="card"><h2>Paiements</h2>${A.pay.length?A.pay.map(x=>`<div class="row" style="align-items:flex-start"><span><b>${esc(x.shop_name||"—")}</b> · ${PL[x.plan].n}<div class="mut">${esc(x.email)}<br>${fmt(x.amount)} par ${PM[x.method]}<br>De : ${esc(x.sender_phone)}<br>Réf. : <b>${esc(x.reference)}</b><br>${new Date(x.created_at).toLocaleString("fr-FR")}</div></span>${x.status==="pending"?`<span><button class="sm" onclick="apprPay('${x.id}')">Valider</button><br><button class="sm d" style="margin-top:6px" onclick="rejPay('${x.id}')">Refuser</button></span>`:`<span class="tag ${x.status==="approved"?"ok":"out"}">${x.status==="approved"?"Validé":"Refusé"}</span>`}</div>`).join(""):'<div class="mut">Aucun paiement.</div>'}</div>`;
+ if(A.tab==="users")h+=`<div class="card"><h2>Utilisateurs (${A.users.length})</h2>${A.users.map(u=>`<div class="row"><span><b>${esc(u.shop_name||"—")}</b><div class="mut">${esc(u.email)}<br>${PL[u.plan].n}${planStatus(u)?" · "+planStatus(u):""}</div></span>${u.plan!=="free"?`<button class="sm ${u.plan_active?"d":""}" onclick="setAct('${u.id}',${!u.plan_active})">${u.plan_active?"Suspendre":"Réactiver"}</button>`:""}</div>`).join("")}</div>`;
+ if(A.tab==="stats"&&A.stats){const t=A.stats;h+=`<div class="card"><h2>Statistiques globales</h2>${[["Commerçants inscrits",t.users],["Abonnés Starter actifs",t.starter],["Abonnés Business actifs",t.business],["Paiements en attente",t.pending],["Revenus validés",fmt(t.revenue)],["Ventes enregistrées (total)",t.sales_count],["Produits enregistrés (total)",t.products]].map(r=>`<div class="row"><span>${r[0]}</span><b>${r[1]}</b></div>`).join("")}</div>`}
+ if(A.tab==="set")h+=`<div class="card"><h2>Numéros de paiement</h2><div class="mut">Affichés aux commerçants qui s’abonnent.</div><label>Numéro Wave</label><input id="sw" type="tel" value="${esc(S.settings.wave_number||"")}"><label>Numéro Orange Money</label><input id="so" type="tel" value="${esc(S.settings.orange_money_number||"")}"><button class="btn" onclick="saveSet()">Enregistrer</button></div>`;
+ return h}
+const apprPay=id=>run(async()=>{if(!confirm("Validez seulement si vous avez bien reçu ce paiement dans votre application Wave / Orange Money. Valider ?"))return;const{error}=await sb.rpc("admin_approve_payment",{p_id:id});if(error)throw error;toast("Paiement validé");await loadAdmin()});
+const rejPay=id=>run(async()=>{const n=prompt("Motif du refus (visible par le commerçant) :");if(n===null)return;const{error}=await sb.rpc("admin_reject_payment",{p_id:id,p_note:n});if(error)throw error;toast("Paiement refusé");await loadAdmin()});
+const setAct=(id,a)=>run(async()=>{if(!confirm(a?"Réactiver cet abonnement ?":"Suspendre cet abonnement ?"))return;const{error}=await sb.rpc("admin_set_active",{p_user:id,p_active:a});if(error)throw error;toast("Abonnement mis à jour");await loadAdmin()});
+const saveSet=()=>run(async()=>{for(const[k,i]of[["wave_number","sw"],["orange_money_number","so"]]){const{error}=await sb.rpc("admin_set_setting",{p_key:k,p_value:val(i)});if(error)throw error;S.settings[k]=val(i)}toast("Numéros enregistrés")});
+
+if("serviceWorker" in navigator)addEventListener("load",()=>navigator.serviceWorker.register("sw.js").catch(()=>{}));
+window.addEventListener("offline",()=>toast("Vous êtes hors connexion",1));
+render();
+</script></body></html>
